@@ -1,0 +1,21 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+
+# Node
+node_modules/
+dist/
+
+# Local environment / editor
+.env
+.DS_Store
+.vscode/
+.idea/
+
+# Runtime artifacts
+*.db
+*.sqlite3
+*.log
