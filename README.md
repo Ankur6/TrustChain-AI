@@ -109,7 +109,7 @@ From the repository root, activate the backend virtual environment first, then r
 python -m pytest -q
 ```
 
-## Try the demo
+## Try  the demo
 
 1. Start both servers.
 2. Open the React dashboard.
@@ -147,7 +147,7 @@ This repository is a new implementation scaffold for the hackathon. Keep a devel
 ```bash
 git init
 git add .
-git commit -m "Day 1: establish TrustChain AI architecture and prototype"
+git commit -m "Day 1: establish  TrustChain AI architecture and prototype"
 ```
 
 Add a remote repository only after creating it under your own account. Keep API keys and `.env` files out of Git.
