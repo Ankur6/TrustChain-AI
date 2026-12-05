@@ -1,76 +1,176 @@
-# TrustChain AI
+# TrustChain AI — Self-Auditing AI Decision Engine
 
-**Track:** SNH-AI-05 — TrustChain AI: Self-Auditing AI Decision Engine  
-**Day 1 build:** React dashboard + FastAPI service + synthetic-baseline Isolation Forest + transparent decision policy.
+**Hackathon Track:** SNH-AI-05 — TrustChain AI  
+**Project Type:** AI-powered web application  
+**Status:** Working hackathon prototype
 
-TrustChain AI is a hackathon prototype for evidence-aware access decisions. It does more than return allow/deny: it lists evidence sources, marks missing information, detects a starter set of conflicting signals, shows separate risk indicators, and creates a JSON decision trace.
+## 1. Overview
 
-> **Prototype notice:** This is not production access-control software. The ML baseline and demo scenarios are synthetic, risk/anomaly values are indices rather than probabilities, and the audit store is in-memory. Never connect this Day 1 version to a real organization's access-control systems.
+TrustChain AI is an evidence-aware access decision system designed to make AI-assisted security decisions more transparent and auditable.
 
-## Features in this Day 1 version
+Instead of returning only an allow-or-deny result, the system records the evidence used, identifies missing or conflicting signals, calculates separate policy and anomaly risk indicators, and generates an explainable JSON decision trace.
 
-- Access request form with identity, device, location, network, and resource context.
-- Isolation Forest anomaly index trained on 2,500 generated normal-like events.
-- Transparent policy risk rules and hard authorization gates.
-- Missing-evidence handling that does not represent imputed values as observations.
-- Starter signal-tension detector (verified session + unusually high failed-login count), retained as a review cue rather than proof of compromise.
-- Decisions: `ALLOW`, `STEP_UP_VERIFICATION`, `HUMAN_REVIEW`, `DENY`.
-- Evidence provenance labels and machine-readable JSON decision trace.
-- In-memory audit list and four built-in demo scenarios.
+The goal is to make each decision easier to inspect, understand, and review.
 
-## Architecture
+## 2. Problem Statement
 
-See [`docs/architecture.md`](docs/architecture.md) for the workflow, score definitions, assumptions, and limitations.
+AI-assisted security systems can produce decisions without giving administrators enough information to understand why a decision was made.
+
+This creates challenges:
+- Limited visibility into the evidence behind decisions.
+- Missing or conflicting information.
+- Difficulty reviewing suspicious access requests.
+- Insufficient traceability for auditing decisions.
+
+## 3. Proposed Solution
+
+TrustChain AI combines:
+- Evidence collection and provenance labels.
+- Missing-evidence detection.
+- Explainable signal-conflict detection.
+- Rule-based policy risk scoring.
+- Machine-learning anomaly scoring.
+- Decision explanations and JSON audit traces.
+
+The system evaluates access requests and returns one of four outcomes:
+
+| Decision | Meaning |
+|---|---|
+| ALLOW | Access satisfies the configured checks |
+| DENY | A hard authorization or identity rule blocks access |
+| STEP_UP_VERIFICATION | Additional verification is required |
+| HUMAN_REVIEW | The request needs human investigation |
+
+## 4. Key Features
+
+1. **Evidence tracking:** Records evidence IDs, observed values, source labels and assessments.
+2. **Missing evidence detection:** Identifies unavailable device, location and network information.
+3. **Conflict detection:** Flags potentially conflicting signals for further review.
+4. **Policy risk engine:** Calculates a transparent rule-based risk index.
+5. **ML anomaly detection:** Uses an Isolation Forest baseline trained on generated synthetic normal-like events.
+6. **Decision explanation:** Provides a human-readable explanation for the result.
+7. **JSON decision trace:** Produces a structured record containing the request, evidence, risk breakdown and decision.
+8. **Audit records:** Displays recent decisions and their associated traces while the backend process is running.
+9. **Interactive dashboard:** Allows users to evaluate requests and run four demonstration scenarios.
+
+## 5. System Architecture
 
 ```text
-React (Vite, port 5173)
+React + Vite Frontend
         |
         | HTTP / JSON
         v
-FastAPI (port 8000)
-  |-- Pydantic request validation
-  |-- Evidence builder + provenance
-  |-- Conflict / missing-evidence checks
-  |-- Isolation Forest anomaly index
-  |-- Transparent policy and decision engine
-  `-- In-memory audit store
+FastAPI Backend
+        |
+        v
+Pydantic Request Validation
+        |
+        v
+Evidence Collection
+        |
+        +------ Missing Evidence Detection
+        |
+        +------ Conflict Detection
+        |
+        +------ Policy Risk Calculation
+        |
+        +------ Isolation Forest Anomaly Scoring
+        |
+        v
+Decision and Escalation Engine
+        |
+        v
+Explanation + JSON Decision Trace
+        |
+        v
+In-Memory Audit Store
+        |
+        v
+React Dashboard
 ```
 
-## Requirements
+## 6. Technology Stack
 
-- Python 3.11 or later (Python 3.13 is suitable if compatible wheels are available)
-- Node.js 20 or later and npm
-- VS Code (recommended editor)
+**Frontend**
+- React
+- JavaScript
+- Vite
+- CSS
+- Lucide React
 
-## Setup in VS Code (Windows PowerShell)
+**Backend**
+- Python
+- FastAPI
+- Pydantic
+- Uvicorn
 
-Open the project folder `trustchain-ai` in VS Code. Open two integrated terminals.
+**Machine Learning and Data Processing**
+- Scikit-learn
+- Isolation Forest
+- NumPy
 
-### Terminal 1 — backend
+## 7. Risk Scoring Approach
+
+The prototype combines two separate indicators:
+
+- Policy risk score: calculated using explicit rule-based contributions.
+- Anomaly score: generated using the Isolation Forest baseline.
+
+The combined risk index is:
+
+`risk_score = (0.70 × policy_risk_score) + (0.30 × anomaly_score)`
+
+These are heuristic indices, not calibrated probabilities.
+
+The confidence score currently represents evidence completeness. It does not represent the probability that a decision is correct.
+
+## 8. Demonstration Scenarios
+
+The application includes four built-in scenarios:
+
+| Scenario | Demonstrated decision |
+|---|---|
+| Normal access | ALLOW |
+| Suspicious activity | HUMAN_REVIEW |
+| Missing evidence | STEP_UP_VERIFICATION |
+| Unauthorized access | DENY |
+
+These scenarios use synthetic demonstration inputs.
+
+## 9. API Endpoints
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/api/health` | Check backend status |
+| GET | `/api/scenarios` | Retrieve demo scenarios |
+| POST | `/api/evaluate` | Evaluate an access request |
+| POST | `/api/demo/{scenario_name}` | Run a built-in scenario |
+| GET | `/api/audits?limit=25` | Retrieve recent audit records |
+
+Interactive API documentation is available at `/docs` when the backend is running.
+
+## 10. Project Setup
+
+### Requirements
+
+- Python 3.11 or later
+- Node.js 20 or later
+- npm
+- VS Code
+
+### Backend — Windows PowerShell
+
+Open a terminal in the project root:
 
 ```powershell
 cd backend
 py -3 -m venv .venv
 .\.venv\Scripts\Activate.ps1
-python -m pip install --upgrade pip
 pip install -r requirements.txt
 uvicorn app.main:app --reload --app-dir . --port 8000
 ```
 
-If PowerShell blocks activation, run this once in the current terminal, then activate again:
-
-```powershell
-Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
-.\.venv\Scripts\Activate.ps1
-```
-
-Backend checks:
-
-- Health: http://localhost:8000/api/health
-- Interactive API docs: http://localhost:8000/docs
-- Scenarios: http://localhost:8000/api/scenarios
-
-### Terminal 2 — frontend
+### Frontend — New Terminal
 
 ```powershell
 cd frontend
@@ -78,63 +178,61 @@ npm install
 npm run dev
 ```
 
-Open the local URL printed by Vite, normally http://localhost:5173.
+Open the local frontend URL printed by Vite, normally:
 
-## Setup on macOS / Linux
+`http://localhost:5173`
 
-### Terminal 1 — backend
+### Backend API checks
 
-```bash
-cd backend
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install --upgrade pip
-pip install -r requirements.txt
-uvicorn app.main:app --reload --app-dir . --port 8000
+- Health: `http://127.0.0.1:8000/api/health`
+- API documentation: `http://127.0.0.1:8000/docs`
+- Scenarios: `http://127.0.0.1:8000/api/scenarios`
+
+## 11. Testing
+
+Run backend tests from the backend directory:
+
+```powershell
+python -m pytest -v
 ```
 
-### Terminal 2 — frontend
+The project previously passed a seven-test backend run. Re-run the tests against the final submitted version and record the result.
 
-```bash
-cd frontend
-npm install
-npm run dev
-```
+Also demonstrate all four scenarios through the frontend.
 
-## Run tests
+## 12. Limitations and Future Scope
 
-From the repository root, activate the backend virtual environment first, then run:
+This is a hackathon prototype, not production access-control software.
 
-```bash
-python -m pytest -q
-```
+Current limitations:
+- Model training and demonstration scenarios use synthetic data.
+- The anomaly model has not been validated on real organizational traffic.
+- Audit records are stored in memory and are lost when the backend restarts.
+- Evidence source labels are recorded but not cryptographically authenticated.
+- No live enterprise identity provider, SIEM or endpoint security integration is connected.
+- Outcome-based feedback, calibration and automated error attribution are not implemented in this version.
+- The system has no production-grade authentication or multi-tenant isolation.
 
 ## Try  the demo
+Potential future improvements:
+- Persistent audit storage.
+- Cryptographic evidence integrity and provenance verification.
+- Outcome feedback and decision-quality evaluation.
+- Evidence relationship visualization.
+- Real-world dataset validation.
+- Enterprise identity and security integrations.
 
-1. Start both servers.
-2. Open the React dashboard.
-3. Choose **Normal access**, **Suspicious activity**, **Missing evidence**, or **Unauthorized**.
-4. Inspect the decision summary, Evidence tab, Audit & conflicts tab, and JSON trace.
-5. Submit a changed request and compare how the decision changes.
+**Do not connect this prototype to real organizational access-control systems or use it to make real employee access decisions.**
 
-## API endpoints
+## 13. Third-Party Technologies and Originality
 
-| Method | Endpoint | Purpose |
-|---|---|---|
-| GET | `/api/health` | Backend and model status |
-| GET | `/api/scenarios` | Return built-in synthetic scenarios |
-| POST | `/api/evaluate` | Evaluate a supplied access request |
-| POST | `/api/demo/{scenario_name}` | Evaluate a built-in scenario |
-| GET | `/api/audits?limit=25` | Return recent in-memory audit records |
+The project uses open-source technologies including React, FastAPI, Pydantic, Uvicorn, Scikit-learn and NumPy.
 
-## Third-party technology disclosure
+The Isolation Forest implementation uses generated synthetic training events. No claim is made that these third-party frameworks or algorithms were developed by this project.
 
-Disclose these in the hackathon submission and README as applicable:
+Any reused code, assets, libraries or external services should be disclosed accurately in the final submission.
 
-- Python, FastAPI, Pydantic, Uvicorn
-- scikit-learn (Isolation Forest), NumPy
-- React, React DOM, Vite, Lucide React
-- Generated synthetic events used to initialize the Day 1 anomaly detector; no external dataset is used by this initial build
+## 14. Project Objective
 
 Record exact installed versions after setup (`pip freeze` and `npm list --depth=0`) before final submission. Do not claim a third-party tool, model, dataset, or API was developed by the team.
 
@@ -151,3 +249,4 @@ git commit -m "Day 1: establish  TrustChain AI architecture and prototype"
 ```
 
 Add a remote repository only after creating it under your own account. Keep API keys and `.env` files out of Git.
+TrustChain AI aims to demonstrate how AI-assisted access decisions can become more transparent through evidence tracking, conflict detection, explainable risk indicators and structured audit traces.

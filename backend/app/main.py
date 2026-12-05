@@ -6,7 +6,7 @@ from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 
 from .anomaly import SyntheticBaselineAnomalyDetector
-from .audit_store import InMemoryAuditStore
+from .audit_store import SQLiteAuditStore
 from .decision_engine import TrustChainDecisionEngine
 from .demo_data import SCENARIOS
 from .schemas import AccessRequest, AuditRecord, DecisionResponse, HealthResponse
@@ -31,7 +31,7 @@ app.add_middleware(
 
 detector = SyntheticBaselineAnomalyDetector()
 engine = TrustChainDecisionEngine(detector)
-audit_store = InMemoryAuditStore()
+audit_store = SQLiteAuditStore()
 
 
 @app.get("/api/health", response_model=HealthResponse)

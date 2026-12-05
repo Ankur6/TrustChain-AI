@@ -67,6 +67,7 @@ function App() {
   const [activePage, setActivePage] = useState('console');
   const [refreshing, setRefreshing] = useState(false);
   const [refreshMessage, setRefreshMessage] = useState('');
+  const [copyStatus, setCopyStatus] = useState('');
 
   const decisionTone = useMemo(() => {
     if (!result) return 'neutral';
@@ -130,6 +131,7 @@ function App() {
     try {
       const data = await api.evaluate(payload);
       setResult(data);
+      setCopyStatus('');
       setActivePage('console');
       setActiveTab('evidence');
       await refreshAudits();
@@ -158,6 +160,7 @@ function App() {
       });
       const data = await api.demo(name);
       setResult(data);
+      setCopyStatus('');
       setActivePage('console');
       setActiveTab('evidence');
       await refreshAudits();
@@ -168,14 +171,71 @@ function App() {
     }
   }
 
-  async function copyTrace() {
-    if (!result) return;
-    try {
-      await navigator.clipboard.writeText(JSON.stringify(result, null, 2));
-    } catch {
-      setError('Clipboard access was blocked by the browser. You can still inspect the JSON tab.');
+  
+function legacyCopyText(text) {
+  let textArea;
+
+  try {
+    textArea = document.createElement('textarea');
+    textArea.value = text;
+    textArea.setAttribute('readonly', '');
+    textArea.setAttribute('aria-hidden', 'true');
+    textArea.style.position = 'fixed';
+    textArea.style.left = '-9999px';
+    textArea.style.top = '0';
+    textArea.style.opacity = '0';
+
+    document.body.appendChild(textArea);
+    textArea.focus();
+    textArea.select();
+    textArea.setSelectionRange(0, textArea.value.length);
+
+    return document.execCommand('copy');
+  } catch (err) {
+    console.warn('Legacy clipboard copy failed:', err);
+    return false;
+  } finally {
+    if (textArea?.parentNode) {
+      textArea.parentNode.removeChild(textArea);
     }
   }
+}
+
+async function copyTrace() {
+  if (!result) {
+    setCopyStatus('No decision trace to copy');
+    return;
+  }
+
+  const jsonText = JSON.stringify(result, null, 2);
+  setCopyStatus('Copying…');
+  setError('');
+
+  // Try the synchronous fallback during the original button click. This helps
+  // when the browser blocks or rejects the asynchronous Clipboard API.
+  const copiedWithFallback = legacyCopyText(jsonText);
+
+  if (copiedWithFallback) {
+    setCopyStatus('Copied!');
+    return;
+  }
+
+  try {
+    if (!navigator.clipboard?.writeText || !window.isSecureContext) {
+      throw new Error('Clipboard API is unavailable in this browser context.');
+    }
+
+    await navigator.clipboard.writeText(jsonText);
+    setCopyStatus('Copied!');
+  } catch (err) {
+    console.error('Copy trace failed:', err);
+    setCopyStatus('Copy failed');
+    setError(
+      'The browser blocked clipboard access. You can still select the JSON trace and copy it manually.'
+    );
+  }
+}
+
 
   return (
     <div className="app-shell">
@@ -263,6 +323,7 @@ function App() {
                         disabled={!row.result}
                         onClick={() => {
                           setResult(row.result);
+                          setCopyStatus('');
                           setActiveTab('json');
                           setActivePage('console');
                         }}
@@ -327,7 +388,14 @@ function App() {
               <div className="tabs"><button className={activeTab === 'evidence' ? 'selected' : ''} onClick={() => setActiveTab('evidence')}>Evidence <span>{result.evidence.length}</span></button><button className={activeTab === 'audit' ? 'selected' : ''} onClick={() => setActiveTab('audit')}>Audit & conflicts <span>{result.conflicts.length}</span></button><button className={activeTab === 'json' ? 'selected' : ''} onClick={() => setActiveTab('json')}>JSON trace</button></div>
               {activeTab === 'evidence' && <div className="evidence-list">{result.evidence.map((item) => <div className="evidence-row" key={item.evidence_id}><div className="evidence-marker"><GitBranch size={14}/></div><div className="evidence-copy"><strong>{item.factor.replaceAll('_', ' ')}</strong><p>{item.note}</p><small>{item.source} · {item.evidence_id}</small></div><StatusPill tone={item.assessment === 'failed' ? 'bad' : item.assessment === 'missing' || item.assessment === 'caution' ? 'warn' : 'good'}>{item.assessment}</StatusPill></div>)}</div>}
               {activeTab === 'audit' && <div className="audit-detail"><div className="audit-block"><h4><AlertTriangle size={15}/> Conflicting evidence ({result.conflicts.length})</h4>{result.conflicts.length ? result.conflicts.map((item) => <div className="conflict-card" key={item.conflict_id}><strong>{item.description}</strong><p>{item.handling}</p><small>Linked: {item.evidence_ids.join(', ')}</small></div>) : <p className="muted">No explicit evidence conflicts detected in this request.</p>}</div><div className="audit-block"><h4><CircleHelp size={15}/> Missing evidence ({result.missing_evidence.length})</h4>{result.missing_evidence.length ? <div className="tag-row">{result.missing_evidence.map((x) => <StatusPill key={x} tone="warn">{x}</StatusPill>)}</div> : <p className="muted">No required signal was marked missing.</p>}</div><div className="audit-block"><h4><FileJson size={15}/> Decision explanation</h4>{result.explanation.map((line, i) => <p className="explanation-line" key={i}>{line}</p>)}</div></div>}
-              {activeTab === 'json' && <div className="json-wrap"><div className="json-toolbar"><span>Machine-readable decision trace</span><button onClick={copyTrace}>Copy JSON</button></div><pre>{JSON.stringify(result, null, 2)}</pre></div>}
+              {activeTab === 'json' && <div className="json-wrap"><div className="json-toolbar"><span>Machine-readable decision trace</span><button
+                      type="button"
+                      onClick={copyTrace}
+                      title={copyStatus === 'Copied!' ? 'JSON copied to clipboard' : 'Copy decision JSON'}
+                      aria-label="Copy decision JSON"
+                    >
+                      {copyStatus || 'Copy JSON'}
+                    </button></div><pre>{JSON.stringify(result, null, 2)}</pre></div>}
             </div>}
           </section>
         </div>
